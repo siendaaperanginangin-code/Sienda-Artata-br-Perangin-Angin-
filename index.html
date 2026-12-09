@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OsmoCalc – Kalkulator Tekanan Osmotik</title>
+<meta name="description" content="Hitung tekanan osmotik larutan dengan rumus van 't Hoff. Mendukung elektrolit, banyak satuan, dan visualisasi tabung U real-time.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>💧</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#EAF4F1; --card:#FFFFFF; --ink:#0F2B36; --muted:#52707A; --line:#CFE0DC;
+  --water:#1AA6B7; --sol:#8A4FFF; --field:#F4FAF8;
+  --radius:18px;
+}
+@media (prefers-color-scheme:dark){
+  :root{--bg:#09191F; --card:#10262E; --ink:#E6F3F1; --muted:#8FB0B8; --line:#1F3C46; --water:#34C3D4; --sol:#A87BFF; --field:#0B1E25;}
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:'Bricolage Grotesque',system-ui,-apple-system,'Segoe UI',sans-serif;line-height:1.55}
+.wrap{max-width:1080px;margin:0 auto;padding:clamp(20px,4vw,48px) 20px 64px}
+header h1{font-size:clamp(2.4rem,7vw,4.6rem);font-weight:800;letter-spacing:-.03em;line-height:1;margin:0 0 12px}
+header h1 span{color:var(--sol)}
+header p{max-width:60ch;color:var(--muted);font-size:1.1rem;margin:0}
+.formula{display:inline-block;margin-top:20px;padding:10px 18px;border:2px solid var(--ink);border-radius:999px;font-weight:600;font-size:1.15rem}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-top:36px}
+@media(max-width:820px){.grid{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:24px}
+h2{font-size:1.2rem;margin:0 0 16px}
+label{display:block;font-size:.88rem;font-weight:600;margin:14px 0 6px}
+input,select{width:100%;padding:11px 13px;font:inherit;color:var(--ink);background:var(--field);border:1.5px solid var(--line);border-radius:12px}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid var(--sol);outline-offset:2px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.seg{display:grid;grid-template-columns:1fr 1fr;background:var(--field);border:1.5px solid var(--line);border-radius:12px;padding:4px;gap:4px}
+.seg button{font:inherit;font-weight:600;padding:9px;border:0;border-radius:9px;background:transparent;color:var(--muted);cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
+.hint{font-size:.82rem;color:var(--muted);margin-top:6px}
+.hidden{display:none}
+.ifac{margin-top:14px;padding:12px 14px;border-radius:12px;background:var(--field);border:1.5px dashed var(--line);font-weight:600}
+.ifac b{color:var(--sol);font-size:1.15rem}
+.result{text-align:center}
+.big{font-size:clamp(2.6rem,8vw,4rem);font-weight:800;letter-spacing:-.03em;line-height:1.1;margin:6px 0 0;word-break:break-all}
+.big small{font-size:.38em;font-weight:600;color:var(--muted);margin-left:6px}
+.tonic{display:inline-block;margin-top:12px;padding:6px 14px;border-radius:999px;font-weight:600;font-size:.9rem;background:var(--field);border:1.5px solid var(--line)}
+.tonic.hypo{border-color:var(--water);color:var(--water)}
+.tonic.iso{border-color:#2DA66A;color:#2DA66A}
+.tonic.hyper{border-color:var(--sol);color:var(--sol)}
+svg{width:100%;max-width:340px;height:auto;display:block;margin:10px auto 0}
+.lv{transition:transform .7s cubic-bezier(.3,1.2,.5,1)}
+@media(prefers-reduced-motion:reduce){.lv{transition:none}}
+table{width:100%;border-collapse:collapse;margin-top:18px;font-size:.95rem}
+td{padding:8px 4px;border-top:1px solid var(--line);text-align:left}
+td:last-child{text-align:right;font-weight:600}
+.err{color:var(--sol);font-weight:600;padding:30px 0}
+footer{margin-top:40px;color:var(--muted);font-size:.88rem;text-align:center}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Osmo<span>Calc</span></h1>
+    <p>Hitung tekanan osmotik larutan non-elektrolit maupun elektrolit, lalu lihat langsung bagaimana air naik di tabung U.</p>
+    <div class="formula">π = i · M · R · T</div>
+  </header>
+
+  <main class="grid">
+    <section class="card" aria-label="Input">
+      <h2>Data larutan</h2>
+
+      <label for="preset">Zat terlarut</label>
+      <select id="preset">
+        <option value="custom|1|1|">Kustom</option>
+        <option value="glu|1|1|180.16">Glukosa (C₆H₁₂O₆)</option>
+        <option value="suc|1|1|342.30">Sukrosa (C₁₂H₂₂O₁₁)</option>
+        <option value="ure|1|1|60.06">Urea (CO(NH₂)₂)</option>
+        <option value="nacl|2|1|58.44">NaCl</option>
+        <option value="kcl|2|1|74.55">KCl</option>
+        <option value="cacl|3|1|110.98">CaCl₂</option>
+        <option value="na2so4|3|1|142.04">Na₂SO₄</option>
+        <option value="al2|5|1|342.15">Al₂(SO₄)₃</option>
+      </select>
+
+      <label>Cara memasukkan konsentrasi</label>
+      <div class="seg" role="group" aria-label="Mode konsentrasi">
+        <button type="button" id="modeM" aria-pressed="true">Molaritas</button>
+        <button type="button" id="modeG" aria-pressed="false">Massa zat</button>
+      </div>
+
+      <div id="boxM">
+        <label for="conc">Molaritas, M (mol/L)</label>
+        <input id="conc" type="number" step="any" min="0" value="0.1" inputmode="decimal">
+      </div>
+
+      <div id="boxG" class="hidden">
+        <div class="row">
+          <div><label for="mass">Massa (g)</label><input id="mass" type="number" step="any" min="0" value="18" inputmode="decimal"></div>
+          <div><label for="mr">Mr (g/mol)</label><input id="mr" type="number" step="any" min="0" value="180.16" inputmode="decimal"></div>
+        </div>
+        <label for="vol">Volume larutan (mL)</label>
+        <input id="vol" type="number" step="any" min="0" value="1000" inputmode="decimal">
+      </div>
+
+      <div class="row">
+        <div><label for="n">Jumlah ion hasil ionisasi (n)</label><input id="n" type="number" step="1" min="1" value="1" inputmode="numeric"></div>
+        <div><label for="alpha">Derajat ionisasi (α)</label><input id="alpha" type="number" step="any" min="0" max="1" value="1" inputmode="decimal"></div>
+      </div>
+      <div class="ifac">Faktor van 't Hoff: i = <b id="iOut">1</b> <span class="hint">(i = 1 + (n − 1)α)</span></div>
+
+      <div class="row">
+        <div><label for="temp">Suhu</label><input id="temp" type="number" step="any" value="27" inputmode="decimal"></div>
+        <div><label for="tunit">Satuan suhu</label><select id="tunit"><option value="C">°C</option><option value="K">K</option></select></div>
+      </div>
+
+      <label for="unit">Satuan hasil utama</label>
+      <select id="unit">
+        <option value="atm">atm</option><option value="kPa">kPa</option><option value="mmHg">mmHg</option>
+        <option value="bar">bar</option><option value="Pa">Pa</option><option value="psi">psi</option>
+      </select>
+    </section>
+
+    <section class="card result" aria-live="polite" aria-label="Hasil">
+      <h2>Tekanan osmotik</h2>
+      <div id="out"></div>
+
+      <svg viewBox="0 0 300 250" role="img" aria-label="Tabung U dengan membran semipermeabel">
+        <defs><clipPath id="tube"><path d="M40 30H110V170H190V30H260V230H40Z"/></clipPath></defs>
+        <g clip-path="url(#tube)">
+          <rect class="lv" id="lvL" x="40" y="0" width="110" height="260" fill="var(--water)" opacity=".75" style="transform:translateY(120px)"/>
+          <rect class="lv" id="lvR" x="150" y="0" width="110" height="260" fill="var(--sol)" opacity=".75" style="transform:translateY(120px)"/>
+        </g>
+        <path d="M40 30V230H260V30M110 30V170H190V30" fill="none" stroke="var(--ink)" stroke-width="3" stroke-linejoin="round"/>
+        <line x1="150" y1="170" x2="150" y2="230" stroke="var(--bg)" stroke-width="7"/>
+        <line x1="150" y1="170" x2="150" y2="230" stroke="var(--ink)" stroke-width="2.5" stroke-dasharray="4 4"/>
+        <text x="75" y="22" text-anchor="middle" font-size="13" font-weight="600" fill="var(--muted)">Pelarut murni</text>
+        <text x="225" y="22" text-anchor="middle" font-size="13" font-weight="600" fill="var(--muted)">Larutan</text>
+        <text x="150" y="246" text-anchor="middle" font-size="12" fill="var(--muted)">membran semipermeabel</text>
+      </svg>
+      <p class="hint" id="hnote"></p>
+      <table id="tbl"></table>
+    </section>
+  </main>
+
+  <footer>Dibuat untuk belajar kimia · Larutan dianggap ideal (encer) · R = 0,082057 L·atm/(mol·K)</footer>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const R = 0.082057;
+const UNITS = {atm:1, kPa:101.325, mmHg:760, bar:1.01325, Pa:101325, psi:14.6959};
+const BLOOD = 7.7; // atm, ± pada 37 °C
+let mode = 'M';
+
+const fmt = n => !isFinite(n) ? '–' :
+  n >= 1000 ? n.toLocaleString('id-ID',{maximumFractionDigits:0}) :
+  n.toLocaleString('id-ID',{maximumSignificantDigits:4});
+
+function setMode(m){
+  mode = m;
+  $('modeM').setAttribute('aria-pressed', m==='M');
+  $('modeG').setAttribute('aria-pressed', m==='G');
+  $('boxM').classList.toggle('hidden', m!=='M');
+  $('boxG').classList.toggle('hidden', m!=='G');
+  calc();
+}
+
+function calc(){
+  const n = parseFloat($('n').value), a = parseFloat($('alpha').value);
+  const i = 1 + (n - 1) * a;
+  $('iOut').textContent = isFinite(i) ? fmt(i) : '–';
+
+  let M;
+  if(mode==='M') M = parseFloat($('conc').value);
+  else M = (parseFloat($('mass').value) / parseFloat($('mr').value)) / (parseFloat($('vol').value) / 1000);
+
+  let T = parseFloat($('temp').value);
+  if($('tunit').value==='C') T += 273.15;
+
+  const ok = isFinite(M) && M >= 0 && isFinite(i) && i >= 1 && a >= 0 && a <= 1 && isFinite(T) && T > 0;
+  if(!ok){
+    $('out').innerHTML = '<p class="err">Lengkapi semua kolom dengan angka valid (suhu &gt; 0 K, α antara 0 dan 1).</p>';
+    $('tbl').innerHTML = ''; $('hnote').textContent = '';
+    return;
+  }
+
+  const pi = i * M * R * T; // atm
+  const u = $('unit').value;
+  const ratio = pi / BLOOD;
+  const t = ratio < 0.9 ? ['hypo','Hipotonik terhadap darah'] : ratio <= 1.1 ? ['iso','Isotonik dengan darah'] : ['hyper','Hipertonik terhadap darah'];
+
+  $('out').innerHTML =
+    `<div class="big">${fmt(pi * UNITS[u])}<small>${u}</small></div>` +
+    `<span class="tonic ${t[0]}">${t[1]}</span>`;
+
+  $('tbl').innerHTML =
+    `<tr><td>Molaritas dipakai</td><td>${fmt(M)} mol/L</td></tr>` +
+    `<tr><td>Suhu mutlak</td><td>${fmt(T)} K</td></tr>` +
+    Object.keys(UNITS).map(k => `<tr><td>${k}</td><td>${fmt(pi * UNITS[k])}</td></tr>`).join('');
+
+  const d = Math.min(pi / 25, 1) * 45;
+  $('lvL').style.transform = `translateY(${120 + d}px)`;
+  $('lvR').style.transform = `translateY(${120 - d}px)`;
+  $('hnote').textContent = `Kolom air setara ± ${fmt(pi * 10.33)} m (visual dibatasi agar muat).`;
+}
+
+$('preset').addEventListener('change', e => {
+  const [, ni, al, mr] = e.target.value.split('|');
+  $('n').value = ni; $('alpha').value = al;
+  if(mr) $('mr').value = mr;
+  calc();
+});
+$('modeM').onclick = () => setMode('M');
+$('modeG').onclick = () => setMode('G');
+document.querySelectorAll('input,select').forEach(el => el.addEventListener('input', calc));
+calc();
+</script>
+</body>
+  </html>
